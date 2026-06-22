@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waiting List & Seat Tracker — Cafe</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#ffffff;--bg2:#f5f4f0;--bg3:#eeecea;
+  --text:#1a1a18;--text2:#6b6a64;--text3:#9b9a94;
+  --border:#e0deda;--border2:#c8c7c0;
+  --green-bg:#eaf3de;--green-border:#3b6d11;--green-text:#27500a;
+  --red-bg:#faece7;--red-border:#993c1d;--red-text:#712b13;
+  --amber-bg:#faeeda;--amber-border:#854f0b;--amber-text:#633806;
+  --blue-bg:#e6f1fb;--blue-border:#185fa5;--blue-text:#0c447c;
+  --radius:8px;--radius-lg:12px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg2);color:var(--text);min-height:100vh}
+.header{background:var(--bg);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.header-left{display:flex;align-items:center;gap:10px}
+.header h1{font-size:17px;font-weight:600;color:var(--text)}
+.cafe-name{font-size:13px;color:var(--text2)}
+.header-right{display:flex;align-items:center;gap:10px}
+#clock{font-size:14px;font-weight:500;color:var(--text);background:var(--bg2);padding:6px 12px;border-radius:var(--radius);border:1px solid var(--border)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg);color:var(--text);font-size:13px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--bg2);border-color:var(--text3)}
+.btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn.primary:hover{background:#333}
+.btn.green{background:var(--green-bg);border-color:var(--green-border);color:var(--green-text)}
+.btn.green:hover{background:#c0dd97}
+.btn.red{background:var(--red-bg);border-color:var(--red-border);color:var(--red-text)}
+.btn.red:hover{background:#f5c4b3}
+.btn.sm{padding:5px 10px;font-size:12px}
+.main{max-width:1100px;margin:0 auto;padding:20px 20px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.stat{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px}
+.stat-label{font-size:12px;color:var(--text2);margin-bottom:6px}
+.stat-val{font-size:26px;font-weight:600}
+.stat-val.green{color:var(--green-text)}
+.stat-val.red{color:var(--red-text)}
+.stat-val.amber{color:var(--amber-text)}
+.stat-val.blue{color:var(--blue-text)}
+.layout{display:grid;grid-template-columns:1fr 360px;gap:16px}
+.panel{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.panel-title{font-size:14px;font-weight:600;color:var(--text)}
+.legend{display:flex;gap:12px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text2)}
+.leg-dot{width:10px;height:10px;border-radius:3px}
+.leg-dot.available{background:#97c459}
+.leg-dot.occupied{background:#f0997b}
+.leg-dot.reserved{background:#ef9f27}
+.seat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:10px;margin-bottom:4px}
+.seat{border-radius:var(--radius);border:1px solid var(--border);padding:10px 8px;text-align:center;cursor:pointer;transition:all .15s;background:var(--bg)}
+.seat:hover{transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.seat.available{border-color:var(--green-border);background:var(--green-bg)}
+.seat.occupied{border-color:var(--red-border);background:var(--red-bg)}
+.seat.reserved{border-color:var(--amber-border);background:var(--amber-bg)}
+.seat-icon{font-size:22px;margin-bottom:4px}
+.seat.available .seat-icon{color:var(--green-text)}
+.seat.occupied .seat-icon{color:var(--red-text)}
+.seat.reserved .seat-icon{color:var(--amber-text)}
+.seat-name{font-size:13px;font-weight:600;color:var(--text)}
+.seat-cap{font-size:11px;color:var(--text2);margin-top:1px}
+.seat-note{font-size:10px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80px}
+.seat.available .seat-note{color:var(--green-text)}
+.seat.occupied .seat-note{color:var(--red-text)}
+.seat.reserved .seat-note{color:var(--amber-text)}
+.add-form{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.form-row{display:flex;gap:8px}
+.form-row input,.form-row select{flex:1;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--radius);font-size:13px;background:var(--bg);color:var(--text);outline:none}
+.form-row input:focus,.form-row select:focus{border-color:var(--text3)}
+.queue-list{display:flex;flex-direction:column;gap:8px}
+.queue-item{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px}
+.queue-item.calling{border-color:var(--blue-border);background:var(--blue-bg)}
+.q-num{width:30px;height:30px;border-radius:50%;background:var(--blue-bg);border:1px solid var(--blue-border);color:var(--blue-text);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0}
+.q-info{flex:1;min-width:0}
+.q-name{font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-meta{font-size:11px;color:var(--text2);margin-top:2px}
+.q-wait{font-size:11px;color:var(--text3);flex-shrink:0}
+.q-actions{display:flex;gap:5px;flex-shrink:0}
+.empty{text-align:center;padding:28px;color:var(--text3);font-size:13px;border:1px dashed var(--border2);border-radius:var(--radius)}
+.notif{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;padding:8px 18px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;white-space:nowrap}
+.notif.show{opacity:1}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--bg);border-radius:var(--radius-lg);border:1px solid var(--border);padding:22px;width:320px;max-width:90vw}
+.modal h3{font-size:16px;font-weight:600;margin-bottom:16px;color:var(--text)}
+.modal label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px;margin-top:12px}
+.modal input,.modal select,.modal textarea{width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--radius);font-size:13px;background:var(--bg);color:var(--text);outline:none}
+.modal textarea{resize:vertical;min-height:60px}
+.modal-actions{display:flex;gap:8px;margin-top:16px}
+.modal-actions .btn{flex:1;justify-content:center}
+.cafe-settings{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:500px){.stats{grid-template-columns:repeat(2,1fr)}.header h1{display:none}}
+
+/* ===== STRUK PRINT ===== */
+@media print{
+  body{background:white!important}
+  .header,.stats,.layout,.notif,.modal-overlay{display:none!important}
+  .struk-print{display:block!important}
+}
+.struk-print{display:none}
+.struk-page{width:80mm;margin:0 auto;font-family:'Courier New',monospace;font-size:12px;color:#000;padding:4mm}
+.struk-page .cafe-title{text-align:center;font-size:15px;font-weight:bold;margin-bottom:2px}
+.struk-page .cafe-sub{text-align:center;font-size:11px;margin-bottom:8px}
+.struk-page .divider{border:none;border-top:1px dashed #000;margin:6px 0}
+.struk-page .row{display:flex;justify-content:space-between;margin:2px 0}
+.struk-page .center{text-align:center}
+.struk-page .big{font-size:28px;font-weight:bold;text-align:center;margin:8px 0;letter-spacing:4px}
+.struk-page .footer{text-align:center;margin-top:8px;font-size:11px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="8" fill="#1a1a18"/><path d="M8 20V10h4l2 4 2-4h4v10M6 10h16" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div>
+      <h1 id="display-cafe-name">Kafe Saya</h1>
+      <div class="cafe-name" id="display-cafe-addr">Malang, Jawa Timur</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div id="clock">--:--</div>
+    <button class="btn sm" onclick="openSettings()">&#9881; Pengaturan</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="stats" id="stats-bar">
+    <div class="stat"><div class="stat-label">Meja tersedia</div><div class="stat-val green" id="s-avail">0</div></div>
+    <div class="stat"><div class="stat-label">Meja terisi</div><div class="stat-val red" id="s-occ">0</div></div>
+    <div class="stat"><div class="stat-label">Meja dipesan</div><div class="stat-val amber" id="s-res">0</div></div>
+    <div class="stat"><div class="stat-label">Antrian aktif</div><div class="stat-val blue" id="s-queue">0</div></div>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">&#127374; Denah meja — klik untuk ubah status</span>
+        <div class="legend">
+          <div class="leg"><div class="leg-dot available"></div>Tersedia</div>
+          <div class="leg"><div class="leg-dot occupied"></div>Terisi</div>
+          <div class="leg"><div class="leg-dot reserved"></div>Dipesan</div>
+        </div>
+      </div>
+      <div class="seat-grid" id="seat-grid"></div>
+    </div>
+
+    <div>
+      <div class="panel" style="margin-bottom:16px">
+        <div class="panel-head"><span class="panel-title">&#43; Tambah tamu ke antrian</span></div>
+        <div class="add-form">
+          <div class="form-row">
+            <input type="text" id="inp-name" placeholder="Nama tamu" maxlength="30">
+          </div>
+          <div class="form-row">
+            <select id="inp-size">
+              <option value="1">1 orang</option>
+              <option value="2" selected>2 orang</option>
+              <option value="3">3 orang</option>
+              <option value="4">4 orang</option>
+              <option value="5">5 orang</option>
+              <option value="6">6+ orang</option>
+            </select>
+            <select id="inp-pref">
+              <option value="">Preferensi meja</option>
+              <option value="indoor">Indoor</option>
+              <option value="outdoor">Outdoor</option>
+              <option value="vip">VIP</option>
+              <option value="smoking">Smoking area</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <input type="text" id="inp-phone" placeholder="No. HP (opsional)" maxlength="15">
+          </div>
+          <div class="form-row">
+            <button class="btn primary" onclick="addQueue()" style="width:100%;justify-content:center">Tambah ke antrian &amp; cetak struk</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">&#128203; Daftar antrian (<span id="q-count">0</span>)</span>
+          <button class="btn sm" onclick="clearAll()" title="Bersihkan semua antrian">&#128465; Bersihkan</button>
+        </div>
+        <div class="queue-list" id="queue-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal ubah meja -->
+<div class="modal-overlay" id="seat-modal">
+  <div class="modal">
+    <h3 id="modal-seat-title">Meja A1</h3>
+    <label>Status</label>
+    <select id="modal-status">
+      <option value="available">Tersedia</option>
+      <option value="occupied">Terisi</option>
+      <option value="reserved">Dipesan</option>
+    </select>
+    <label>Catatan (nama tamu / jam reservasi)</label>
+    <input type="text" id="modal-note" placeholder="cth: Budi, reservasi 19:00" maxlength="40">
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('seat-modal')">Batal</button>
+      <button class="btn green" onclick="saveSeat()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal pengaturan cafe -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <h3>Pengaturan cafe</h3>
+    <label>Nama cafe</label>
+    <input type="text" id="cfg-name" placeholder="Nama cafe" maxlength="40">
+    <label>Alamat / tagline</label>
+    <input type="text" id="cfg-addr" placeholder="Alamat singkat" maxlength="60">
+    <label>No. HP / kontak</label>
+    <input type="text" id="cfg-phone" placeholder="cth: 0812-3456-7890" maxlength="20">
+    <label>Footer struk</label>
+    <input type="text" id="cfg-footer" placeholder="cth: Terima kasih telah berkunjung!" maxlength="60">
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('settings-modal')">Batal</button>
+      <button class="btn primary" onclick="saveSettings()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Area struk untuk print -->
+<div class="struk-print" id="struk-print-area"></div>
+
+<div class="notif" id="notif"></div>
+
+<script>
+var SEATS=[
+  {id:'A1',cap:2,zone:'Indoor',status:'available',note:''},
+  {id:'A2',cap:2,zone:'Indoor',status:'occupied',note:'Dina'},
+  {id:'A3',cap:4,zone:'Indoor',status:'available',note:''},
+  {id:'A4',cap:4,zone:'Indoor',status:'reserved',note:'Reservasi 19:00'},
+  {id:'B1',cap:2,zone:'Outdoor',status:'available',note:''},
+  {id:'B2',cap:2,zone:'Outdoor',status:'occupied',note:'Andi & keluarga'},
+  {id:'B3',cap:6,zone:'Outdoor',status:'available',note:''},
+  {id:'B4',cap:4,zone:'Outdoor',status:'available',note:''},
+  {id:'C1',cap:6,zone:'VIP',status:'available',note:'Ruang VIP'},
+  {id:'C2',cap:4,zone:'Indoor',status:'occupied',note:'Rombongan'},
+  {id:'SM1',cap:2,zone:'Smoking',status:'available',note:''},
+  {id:'SM2',cap:2,zone:'Smoking',status:'available',note:''},
+];
+
+var queue=[];
+var nextId=1;
+var nextNomor=1;
+var editingSeatId=null;
+
+var cfg={
+  cafeName:'Kafe Saya',
+  cafeAddr:'Malang, Jawa Timur',
+  cafePhone:'',
+  struktFooter:'Terima kasih telah berkunjung! ☕'
+};
+
+function loadStorage(){
+  try{
+    var d=localStorage.getItem('cafe_wl_data');
+    if(d){var p=JSON.parse(d);SEATS=p.seats||SEATS;queue=p.queue||[];nextId=p.nextId||1;nextNomor=p.nextNomor||1;}
+    var c=localStorage.getItem('cafe_wl_cfg');
+    if(c){cfg=JSON.parse(c);}
+  }catch(e){}
+}
+function saveStorage(){
+  try{
+    localStorage.setItem('cafe_wl_data',JSON.stringify({seats:SEATS,queue:queue,nextId:nextId,nextNomor:nextNomor}));
+    localStorage.setItem('cafe_wl_cfg',JSON.stringify(cfg));
+  }catch(e){}
+}
+
+function seatIcon(s){
+  if(s==='available') return '&#x1FA91;';
+  if(s==='occupied') return '&#128101;';
+  return '&#128344;';
+}
+function elapsed(ms){
+  var m=Math.round((Date.now()-ms)/60000);
+  if(m<1) return 'baru saja';
+  if(m<60) return m+'m lalu';
+  return Math.floor(m/60)+'j '+( m%60)+'m lalu';
+}
+function waitEstimate(pos){
+  if(pos<=0) return 'Segera';
+  return '~'+(pos*10)+' menit';
+}
+
+function renderSeats(){
+  var g=document.getElementById('seat-grid');
+  g.innerHTML='';
+  SEATS.forEach(function(s){
+    var d=document.createElement('div');
+    d.className='seat '+s.status;
+    d.title='Klik untuk ubah status meja '+s.id;
+    d.innerHTML='<div class="seat-icon">'+seatIcon(s.status)+'</div>'
+      +'<div class="seat-name">'+s.id+'</div>'
+      +'<div class="seat-cap">'+s.cap+' kursi &middot; '+s.zone+'</div>'
+      +(s.note?'<div class="seat-note">'+s.note+'</div>':'');
+    d.onclick=function(){openSeatModal(s.id)};
+    g.appendChild(d);
+  });
+  var avail=SEATS.filter(function(x){return x.status==='available'}).length;
+  var occ=SEATS.filter(function(x){return x.status==='occupied'}).length;
+  var res=SEATS.filter(function(x){return x.status==='reserved'}).length;
+  document.getElementById('s-avail').textContent=avail;
+  document.getElementById('s-occ').textContent=occ;
+  document.getElementById('s-res').textContent=res;
+}
+
+function renderQueue(){
+  var el=document.getElementById('queue-list');
+  document.getElementById('q-count').textContent=queue.length;
+  document.getElementById('s-queue').textContent=queue.length;
+  if(!queue.length){
+    el.innerHTML='<div class="empty">&#128522; Tidak ada antrian saat ini</div>';
+    return;
+  }
+  el.innerHTML='';
+  queue.forEach(function(q,i){
+    var d=document.createElement('div');
+    d.className='queue-item';
+    d.innerHTML='<div class="q-num">'+q.nomor+'</div>'
+      +'<div class="q-info">'
+        +'<div class="q-name">'+q.name+'</div>'
+        +'<div class="q-meta">'+q.size+' orang'+(q.pref?' &middot; '+q.pref:'')+(q.phone?' &middot; '+q.phone:'')+'</div>'
+      +'</div>'
+      +'<div class="q-wait">'+elapsed(q.time)+'</div>'
+      +'<div class="q-actions">'
+        +'<button class="btn sm" onclick="printStruk('+q.id+')" title="Cetak struk">&#128438;</button>'
+        +'<button class="btn sm green" onclick="dudukkanTamu('+q.id+')" title="Dudukkan tamu">&#x1FA91;</button>'
+        +'<button class="btn sm red" onclick="hapusAntrian('+q.id+')" title="Hapus">&#10005;</button>'
+      +'</div>';
+    el.appendChild(d);
+  });
+}
+
+function addQueue(){
+  var name=document.getElementById('inp-name').value.trim();
+  var size=parseInt(document.getElementById('inp-size').value);
+  var pref=document.getElementById('inp-pref').value;
+  var phone=document.getElementById('inp-phone').value.trim();
+  if(!name){showNotif('Masukkan nama tamu dulu');return;}
+  var item={id:nextId++,nomor:nextNomor++,name:name,size:size,pref:pref,phone:phone,time:Date.now()};
+  queue.push(item);
+  document.getElementById('inp-name').value='';
+  document.getElementById('inp-phone').value='';
+  saveStorage();
+  renderQueue();
+  showNotif('Tamu '+name+' ditambahkan — cetak struk');
+  printStruk(item.id);
+}
+
+function hapusAntrian(id){
+  queue=queue.filter(function(q){return q.id!==id});
+  saveStorage();
+  renderQueue();
+  showNotif('Tamu dihapus dari antrian');
+}
+
+function dudukkanTamu(id){
+  var g=queue.find(function(q){return q.id===id});
+  var avail=SEATS.filter(function(s){return s.status==='available'});
+  if(avail.length===0){showNotif('Tidak ada meja tersedia!');return;}
+  var match=avail[0];
+  if(g&&g.pref){
+    var pref_match=avail.find(function(s){return s.zone.toLowerCase().includes(g.pref.toLowerCase())});
+    if(pref_match) match=pref_match;
+  }
+  match.status='occupied';
+  match.note=g?g.name:'';
+  queue=queue.filter(function(q){return q.id!==id});
+  saveStorage();
+  renderSeats();
+  renderQueue();
+  showNotif((g?g.name:'Tamu')+' ditempatkan di meja '+match.id);
+}
+
+function clearAll(){
+  if(!confirm('Bersihkan seluruh antrian?')) return;
+  queue=[];
+  saveStorage();
+  renderQueue();
+  showNotif('Antrian dikosongkan');
+}
+
+function openSeatModal(id){
+  editingSeatId=id;
+  var s=SEATS.find(function(x){return x.id===id});
+  document.getElementById('modal-seat-title').textContent='Meja '+id+' ('+s.cap+' kursi — '+s.zone+')';
+  document.getElementById('modal-status').value=s.status;
+  document.getElementById('modal-note').value=s.note;
+  document.getElementById('seat-modal').classList.add('show');
+}
+function saveSeat(){
+  if(!editingSeatId) return;
+  var s=SEATS.find(function(x){return x.id===editingSeatId});
+  s.status=document.getElementById('modal-status').value;
+  s.note=document.getElementById('modal-note').value.trim();
+  closeModal('seat-modal');
+  saveStorage();
+  renderSeats();
+  showNotif('Meja '+editingSeatId+' diperbarui');
+  editingSeatId=null;
+}
+
+function openSettings(){
+  document.getElementById('cfg-name').value=cfg.cafeName;
+  document.getElementById('cfg-addr').value=cfg.cafeAddr;
+  document.getElementById('cfg-phone').value=cfg.cafePhone;
+  document.getElementById('cfg-footer').value=cfg.struktFooter;
+  document.getElementById('settings-modal').classList.add('show');
+}
+function saveSettings(){
+  cfg.cafeName=document.getElementById('cfg-name').value.trim()||'Kafe Saya';
+  cfg.cafeAddr=document.getElementById('cfg-addr').value.trim();
+  cfg.cafePhone=document.getElementById('cfg-phone').value.trim();
+  cfg.struktFooter=document.getElementById('cfg-footer').value.trim();
+  document.getElementById('display-cafe-name').textContent=cfg.cafeName;
+  document.getElementById('display-cafe-addr').textContent=cfg.cafeAddr;
+  closeModal('settings-modal');
+  saveStorage();
+  showNotif('Pengaturan disimpan');
+}
+
+function closeModal(id){
+  document.getElementById(id).classList.remove('show');
+}
+
+function printStruk(id){
+  var g=queue.find(function(q){return q.id===id});
+  if(!g) return;
+  var pos=queue.findIndex(function(q){return q.id===id})+1;
+  var avail=SEATS.filter(function(s){return s.status==='available'}).length;
+  var now=new Date();
+  var tgl=now.toLocaleDateString('id-ID',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+  var jam=now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  var html='<div class="struk-page">'
+    +'<div class="cafe-title">'+escHtml(cfg.cafeName)+'</div>'
+    +'<div class="cafe-sub">'+escHtml(cfg.cafeAddr)+'</div>'
+    +(cfg.cafePhone?'<div class="cafe-sub">'+escHtml(cfg.cafePhone)+'</div>':'')
+    +'<hr class="divider">'
+    +'<div class="center" style="font-size:11px;margin-bottom:4px">NOMOR ANTRIAN</div>'
+    +'<div class="big">'+String(g.nomor).padStart(3,'0')+'</div>'
+    +'<hr class="divider">'
+    +'<div class="row"><span>Nama</span><span>'+escHtml(g.name)+'</span></div>'
+    +'<div class="row"><span>Jumlah</span><span>'+g.size+' orang</span></div>'
+    +(g.pref?'<div class="row"><span>Preferensi</span><span>'+escHtml(g.pref)+'</span></div>':'')
+    +(g.phone?'<div class="row"><span>No. HP</span><span>'+escHtml(g.phone)+'</span></div>':'')
+    +'<hr class="divider">'
+    +'<div class="row"><span>Posisi antrian</span><span>#'+pos+'</span></div>'
+    +'<div class="row"><span>Estimasi tunggu</span><span>'+waitEstimate(pos-1)+'</span></div>'
+    +'<div class="row"><span>Meja tersedia</span><span>'+avail+' meja</span></div>'
+    +'<hr class="divider">'
+    +'<div class="row"><span>Tanggal</span><span>'+tgl+'</span></div>'
+    +'<div class="row"><span>Jam</span><span>'+jam+'</span></div>'
+    +'<hr class="divider">'
+    +'<div class="footer">'+escHtml(cfg.struktFooter)+'</div>'
+    +'</div>';
+  document.getElementById('struk-print-area').innerHTML=html;
+  window.print();
+}
+
+function escHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function showNotif(msg){
+  var n=document.getElementById('notif');
+  n.textContent=msg;
+  n.classList.add('show');
+  setTimeout(function(){n.classList.remove('show')},2500);
+}
+
+function updateClock(){
+  var n=new Date();
+  document.getElementById('clock').textContent=n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+document.getElementById('seat-modal').addEventListener('click',function(e){if(e.target===this)closeModal('seat-modal')});
+document.getElementById('settings-modal').addEventListener('click',function(e){if(e.target===this)closeModal('settings-modal')});
+document.getElementById('inp-name').addEventListener('keydown',function(e){if(e.key==='Enter')addQueue()});
+
+loadStorage();
+renderSeats();
+renderQueue();
+updateClock();
+setInterval(updateClock,1000);
+setInterval(function(){renderQueue()},30000);
+
+document.getElementById('display-cafe-name').textContent=cfg.cafeName;
+document.getElementById('display-cafe-addr').textContent=cfg.cafeAddr;
+</script>
+</body>
+</html>
