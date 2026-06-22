@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waiting List & Seat Tracker</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#fff;--bg2:#f5f4f0;--bg3:#eeecea;--text:#1a1a18;--text2:#6b6a64;--text3:#9b9a94;--border:#e0deda;--border2:#c8c7c0;--green-bg:#eaf3de;--green-b:#3b6d11;--green-t:#27500a;--red-bg:#faece7;--red-b:#993c1d;--red-t:#712b13;--amber-bg:#faeeda;--amber-b:#854f0b;--amber-t:#633806;--blue-bg:#e6f1fb;--blue-b:#185fa5;--blue-t:#0c447c;--r:8px;--rl:12px}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg2);color:var(--text);min-height:100vh}
+.header{background:var(--bg);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.header h1{font-size:16px;font-weight:600}
+.header-right{display:flex;align-items:center;gap:8px}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#97c459;flex-shrink:0}
+.sync-dot.off{background:#f09595}
+#clock{font-size:13px;color:var(--text2);background:var(--bg2);padding:5px 10px;border-radius:var(--r);border:1px solid var(--border)}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:var(--r);border:1px solid var(--border2);background:var(--bg);color:var(--text);font-size:13px;font-weight:500;cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--bg2)}
+.btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn.primary:hover{opacity:.85}
+.btn.green{background:var(--green-bg);border-color:var(--green-b);color:var(--green-t)}
+.btn.green:hover{background:#c0dd97}
+.btn.red{background:var(--red-bg);border-color:var(--red-b);color:var(--red-t)}
+.btn.red:hover{background:#f5c4b3}
+.btn.sm{padding:5px 10px;font-size:12px}
+.main{max-width:1100px;margin:0 auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--bg);border:1px solid var(--border);border-radius:var(--rl);padding:12px 14px}
+.stat-label{font-size:12px;color:var(--text2);margin-bottom:4px}
+.stat-val{font-size:24px;font-weight:600}
+.layout{display:grid;grid-template-columns:1fr 350px;gap:14px}
+.panel{background:var(--bg);border:1px solid var(--border);border-radius:var(--rl);padding:16px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.panel-title{font-size:14px;font-weight:600}
+.legend{display:flex;gap:10px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2)}
+.leg-dot{width:9px;height:9px;border-radius:3px}
+.leg-dot.a{background:#97c459}.leg-dot.o{background:#f0997b}.leg-dot.r{background:#ef9f27}
+.seat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.seat{border-radius:var(--r);border:1px solid var(--border);padding:10px 6px;text-align:center;cursor:pointer;transition:all .15s;background:var(--bg)}
+.seat:hover{transform:translateY(-1px)}
+.seat.available{border-color:var(--green-b);background:var(--green-bg)}
+.seat.occupied{border-color:var(--red-b);background:var(--red-bg)}
+.seat.reserved{border-color:var(--amber-b);background:var(--amber-bg)}
+.seat-icon{font-size:20px;margin-bottom:3px}
+.seat.available .seat-icon{color:var(--green-t)}.seat.occupied .seat-icon{color:var(--red-t)}.seat.reserved .seat-icon{color:var(--amber-t)}
+.seat-name{font-size:13px;font-weight:600}
+.seat-cap{font-size:11px;color:var(--text2);margin-top:1px}
+.seat-note{font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:76px}
+.seat.available .seat-note{color:var(--green-t)}.seat.occupied .seat-note{color:var(--red-t)}.seat.reserved .seat-note{color:var(--amber-t)}
+.add-form{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.form-row{display:flex;gap:7px}
+.form-row input,.form-row select{flex:1;padding:7px 9px;border:1px solid var(--border2);border-radius:var(--r);font-size:13px;background:var(--bg);color:var(--text);outline:none}
+.queue-list{display:flex;flex-direction:column;gap:7px}
+.queue-item{display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:9px 11px}
+.q-num{width:28px;height:28px;border-radius:50%;background:var(--blue-bg);border:1px solid var(--blue-b);color:var(--blue-t);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0}
+.q-info{flex:1;min-width:0}
+.q-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-meta{font-size:11px;color:var(--text2);margin-top:2px}
+.q-wait{font-size:11px;color:var(--text3);flex-shrink:0}
+.q-actions{display:flex;gap:4px;flex-shrink:0}
+.empty{text-align:center;padding:24px;color:var(--text3);font-size:13px;border:1px dashed var(--border2);border-radius:var(--r)}
+.notif{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;padding:8px 18px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;white-space:nowrap}
+.notif.show{opacity:1}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--bg);border-radius:var(--rl);border:1px solid var(--border);padding:20px;width:300px;max-width:90vw}
+.modal h3{font-size:15px;font-weight:600;margin-bottom:14px}
+.modal label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px;margin-top:10px}
+.modal input,.modal select{width:100%;padding:7px 9px;border:1px solid var(--border2);border-radius:var(--r);font-size:13px;background:var(--bg);color:var(--text);outline:none}
+.modal-actions{display:flex;gap:8px;margin-top:14px}
+.modal-actions .btn{flex:1;justify-content:center}
+@media(max-width:860px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+@media print{body,header,.stats,.layout,.notif,.modal-overlay{display:none!important}.struk-print{display:block!important}}
+.struk-print{display:none}
+.struk-page{width:80mm;margin:0 auto;font-family:'Courier New',monospace;font-size:12px;color:#000;padding:4mm}
+.struk-page .ct{text-align:center;font-size:14px;font-weight:bold;margin-bottom:2px}
+.struk-page .cs{text-align:center;font-size:11px;margin-bottom:6px}
+.struk-page hr{border:none;border-top:1px dashed #000;margin:5px 0}
+.struk-page .row{display:flex;justify-content:space-between;margin:2px 0;font-size:12px}
+.struk-page .big{font-size:32px;font-weight:bold;text-align:center;margin:8px 0;letter-spacing:6px}
+.struk-page .foot{text-align:center;margin-top:8px;font-size:11px}
+</style>
+</head>
+<body>
+<div class="header">
+  <div style="display:flex;align-items:center;gap:9px">
+    <svg width="26" height="26" viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="8" fill="#1a1a18"/><path d="M8 20V10h4l2 4 2-4h4v10M6 10h16" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div>
+      <h1 id="display-cafe-name">Kafe Saya</h1>
+      <div style="font-size:12px;color:var(--text2)" id="display-cafe-addr">Malang</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="sync-dot" id="sync-dot" title="Status koneksi"></div>
+    <div id="clock">--:--</div>
+    <button class="btn sm" onclick="openSettings()">&#9881; Pengaturan</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Tersedia</div><div class="stat-val" id="s-avail" style="color:var(--green-t)">0</div></div>
+    <div class="stat"><div class="stat-label">Terisi</div><div class="stat-val" id="s-occ" style="color:var(--red-t)">0</div></div>
+    <div class="stat"><div class="stat-label">Dipesan</div><div class="stat-val" id="s-res" style="color:var(--amber-t)">0</div></div>
+    <div class="stat"><div class="stat-label">Antrian</div><div class="stat-val" id="s-queue" style="color:var(--blue-t)">0</div></div>
+  </div>
+  <div class="layout">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">&#127374; Denah meja</span>
+        <div class="legend">
+          <div class="leg"><div class="leg-dot a"></div>Tersedia</div>
+          <div class="leg"><div class="leg-dot o"></div>Terisi</div>
+          <div class="leg"><div class="leg-dot r"></div>Dipesan</div>
+        </div>
+      </div>
+      <div class="seat-grid" id="seat-grid"></div>
+    </div>
+    <div>
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-head"><span class="panel-title">&#43; Tambah antrian</span></div>
+        <div class="add-form">
+          <div class="form-row"><input type="text" id="inp-name" placeholder="Nama tamu" maxlength="30"></div>
+          <div class="form-row">
+            <select id="inp-size">
+              <option value="1">1 orang</option><option value="2" selected>2 orang</option>
+              <option value="3">3 orang</option><option value="4">4 orang</option><option value="5">5+</option>
+            </select>
+            <select id="inp-pref">
+              <option value="">Zona</option><option value="Indoor">Indoor</option>
+              <option value="Outdoor">Outdoor</option><option value="VIP">VIP</option><option value="Smoking">Smoking</option>
+            </select>
+          </div>
+          <div class="form-row"><input type="text" id="inp-phone" placeholder="No. HP (opsional)" maxlength="15"></div>
+          <div class="form-row"><button class="btn primary" onclick="addQueue()" style="width:100%;justify-content:center">Tambah &amp; cetak struk</button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">&#128203; Antrian (<span id="q-count">0</span>)</span>
+          <button class="btn sm red" onclick="clearQueue()">&#128465; Bersihkan</button>
+        </div>
+        <div class="queue-list" id="queue-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="seat-modal">
+  <div class="modal">
+    <h3 id="modal-seat-title">Meja</h3>
+    <label>Status</label>
+    <select id="modal-status"><option value="available">Tersedia</option><option value="occupied">Terisi</option><option value="reserved">Dipesan</option></select>
+    <label>Catatan</label>
+    <input type="text" id="modal-note" placeholder="Nama tamu / jam reservasi" maxlength="40">
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('seat-modal')">Batal</button>
+      <button class="btn green" onclick="saveSeat()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <h3>Pengaturan cafe</h3>
+    <label>Nama cafe</label><input type="text" id="cfg-name" maxlength="40">
+    <label>Alamat</label><input type="text" id="cfg-addr" maxlength="60">
+    <label>No. HP</label><input type="text" id="cfg-phone" maxlength="20">
+    <label>Footer struk</label><input type="text" id="cfg-footer" maxlength="60">
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('settings-modal')">Batal</button>
+      <button class="btn primary" onclick="saveSettings()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div class="struk-print" id="struk-area"></div>
+<div class="notif" id="notif"></div>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import {getDatabase,ref,onValue,set,push,remove,update} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+const firebaseConfig={
+  apiKey:"AIzaSyCibubr0_HeRNQ8qk9OwZ8D06YnXz6Atxk",
+  authDomain:"cafe-waitinglist.firebaseapp.com",
+  databaseURL:"https://cafe-waitinglist-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"cafe-waitinglist"
+};
+const app=initializeApp(firebaseConfig);
+const db=getDatabase(app);
+
+const DEFAULT_SEATS=[
+  {id:'A1',cap:2,zone:'Indoor',status:'available',note:''},
+  {id:'A2',cap:2,zone:'Indoor',status:'available',note:''},
+  {id:'A3',cap:4,zone:'Indoor',status:'available',note:''},
+  {id:'A4',cap:4,zone:'Indoor',status:'available',note:''},
+  {id:'B1',cap:2,zone:'Outdoor',status:'available',note:''},
+  {id:'B2',cap:2,zone:'Outdoor',status:'available',note:''},
+  {id:'B3',cap:6,zone:'Outdoor',status:'available',note:''},
+  {id:'B4',cap:4,zone:'Outdoor',status:'available',note:''},
+  {id:'C1',cap:6,zone:'VIP',status:'available',note:'Ruang VIP'},
+  {id:'C2',cap:4,zone:'Indoor',status:'available',note:''},
+  {id:'SM1',cap:2,zone:'Smoking',status:'available',note:''},
+  {id:'SM2',cap:2,zone:'Smoking',status:'available',note:''},
+];
+
+let seats=[];
+let queue=[];
+let editingSeatId=null;
+let nextNomor=1;
+let cfg={cafeName:'Kafe Saya',cafeAddr:'Malang, Jawa Timur',cafePhone:'',struktFooter:'Terima kasih telah berkunjung!'};
+
+const seatsRef=ref(db,'seats');
+const queueRef=ref(db,'queue');
+const cfgRef=ref(db,'config');
+const nomorRef=ref(db,'nextNomor');
+
+function setSyncStatus(ok){
+  const d=document.getElementById('sync-dot');
+  d.className='sync-dot'+(ok?'':' off');
+  d.title=ok?'Terhubung ke server':'Tidak terhubung';
+}
+
+onValue(seatsRef,(snap)=>{
+  setSyncStatus(true);
+  const val=snap.val();
+  if(!val){
+    const obj={};
+    DEFAULT_SEATS.forEach(s=>{obj[s.id]=s});
+    set(seatsRef,obj);
+    return;
+  }
+  seats=Object.values(val);
+  renderSeats();
+},(err)=>{setSyncStatus(false);});
+
+onValue(queueRef,(snap)=>{
+  const val=snap.val();
+  queue=val?Object.entries(val).map(([k,v])=>({...v,_key:k})).sort((a,b)=>a.time-b.time):[];
+  renderQueue();
+});
+
+onValue(cfgRef,(snap)=>{
+  const val=snap.val();
+  if(val){
+    cfg={...cfg,...val};
+    document.getElementById('display-cafe-name').textContent=cfg.cafeName;
+    document.getElementById('display-cafe-addr').textContent=cfg.cafeAddr;
+  }
+});
+
+onValue(nomorRef,(snap)=>{
+  const val=snap.val();
+  if(val) nextNomor=val;
+});
+
+function seatIcon(s){
+  if(s==='available') return '&#x1FA91;';
+  if(s==='occupied') return '&#128101;';
+  return '&#128344;';
+}
+function elapsed(ms){
+  const m=Math.round((Date.now()-ms)/60000);
+  if(m<1) return 'baru saja';
+  if(m<60) return m+'m lalu';
+  return Math.floor(m/60)+'j '+(m%60)+'m lalu';
+}
+
+function renderSeats(){
+  const g=document.getElementById('seat-grid');
+  g.innerHTML='';
+  seats.forEach(s=>{
+    const d=document.createElement('div');
+    d.className='seat '+s.status;
+    d.innerHTML='<div class="seat-icon">'+seatIcon(s.status)+'</div><div class="seat-name">'+s.id+'</div><div class="seat-cap">'+s.cap+' kursi &middot; '+s.zone+'</div>'+(s.note?'<div class="seat-note">'+s.note+'</div>':'');
+    d.onclick=()=>openSeatModal(s.id);
+    g.appendChild(d);
+  });
+  document.getElementById('s-avail').textContent=seats.filter(x=>x.status==='available').length;
+  document.getElementById('s-occ').textContent=seats.filter(x=>x.status==='occupied').length;
+  document.getElementById('s-res').textContent=seats.filter(x=>x.status==='reserved').length;
+}
+
+function renderQueue(){
+  const el=document.getElementById('queue-list');
+  document.getElementById('q-count').textContent=queue.length;
+  document.getElementById('s-queue').textContent=queue.length;
+  if(!queue.length){el.innerHTML='<div class="empty">&#128522; Tidak ada antrian saat ini</div>';return;}
+  el.innerHTML='';
+  queue.forEach((q,i)=>{
+    const d=document.createElement('div');
+    d.className='queue-item';
+    d.innerHTML='<div class="q-num">'+String(q.nomor).padStart(3,'0')+'</div>'
+      +'<div class="q-info"><div class="q-name">'+q.name+'</div><div class="q-meta">'+q.size+' orang'+(q.pref?' &middot; '+q.pref:'')+(q.phone?' &middot; '+q.phone:'')+'</div></div>'
+      +'<div class="q-wait">'+elapsed(q.time)+'</div>'
+      +'<div class="q-actions">'
+        +'<button class="btn sm" onclick="window.printStruk(\''+q._key+'\')" title="Cetak struk">&#128438;</button>'
+        +'<button class="btn sm green" onclick="window.dudukkanTamu(\''+q._key+'\')" title="Dudukkan">&#x1FA91;</button>'
+        +'<button class="btn sm red" onclick="window.hapusAntrian(\''+q._key+'\')" title="Hapus">&#10005;</button>'
+      +'</div>';
+    el.appendChild(d);
+  });
+}
+
+window.addQueue=function(){
+  const name=document.getElementById('inp-name').value.trim();
+  const size=parseInt(document.getElementById('inp-size').value);
+  const pref=document.getElementById('inp-pref').value;
+  const phone=document.getElementById('inp-phone').value.trim();
+  if(!name){showNotif('Masukkan nama tamu dulu');return;}
+  const nomor=nextNomor;
+  set(nomorRef,nomor+1);
+  push(queueRef,{nomor,name,size,pref,phone,time:Date.now()}).then(r=>{
+    document.getElementById('inp-name').value='';
+    document.getElementById('inp-phone').value='';
+    showNotif('Tamu '+name+' ditambahkan');
+    window.printStrukData({nomor,name,size,pref,phone,time:Date.now()});
+  });
+};
+
+window.hapusAntrian=function(key){
+  remove(ref(db,'queue/'+key));
+  showNotif('Tamu dihapus');
+};
+
+window.dudukkanTamu=function(key){
+  const g=queue.find(q=>q._key===key);
+  const avail=seats.filter(s=>s.status==='available');
+  if(!avail.length){showNotif('Tidak ada meja tersedia!');return;}
+  let match=avail[0];
+  if(g&&g.pref){const pm=avail.find(s=>s.zone===g.pref);if(pm)match=pm;}
+  update(ref(db,'seats/'+match.id),{status:'occupied',note:g?g.name:''});
+  remove(ref(db,'queue/'+key));
+  showNotif((g?g.name:'Tamu')+' ditempatkan di meja '+match.id);
+};
+
+window.clearQueue=function(){
+  if(!confirm('Bersihkan seluruh antrian?'))return;
+  set(queueRef,null);
+  showNotif('Antrian dikosongkan');
+};
+
+window.openSeatModal=function(id){
+  editingSeatId=id;
+  const s=seats.find(x=>x.id===id);
+  document.getElementById('modal-seat-title').textContent='Meja '+id+' ('+s.cap+' kursi — '+s.zone+')';
+  document.getElementById('modal-status').value=s.status;
+  document.getElementById('modal-note').value=s.note||'';
+  document.getElementById('seat-modal').classList.add('show');
+};
+
+window.saveSeat=function(){
+  if(!editingSeatId)return;
+  const status=document.getElementById('modal-status').value;
+  const note=document.getElementById('modal-note').value.trim();
+  update(ref(db,'seats/'+editingSeatId),{status,note});
+  closeModal('seat-modal');
+  showNotif('Meja '+editingSeatId+' diperbarui');
+  editingSeatId=null;
+};
+
+window.openSettings=function(){
+  document.getElementById('cfg-name').value=cfg.cafeName;
+  document.getElementById('cfg-addr').value=cfg.cafeAddr;
+  document.getElementById('cfg-phone').value=cfg.cafePhone;
+  document.getElementById('cfg-footer').value=cfg.struktFooter;
+  document.getElementById('settings-modal').classList.add('show');
+};
+
+window.saveSettings=function(){
+  const newCfg={
+    cafeName:document.getElementById('cfg-name').value.trim()||'Kafe Saya',
+    cafeAddr:document.getElementById('cfg-addr').value.trim(),
+    cafePhone:document.getElementById('cfg-phone').value.trim(),
+    struktFooter:document.getElementById('cfg-footer').value.trim()
+  };
+  set(cfgRef,newCfg);
+  closeModal('settings-modal');
+  showNotif('Pengaturan disimpan');
+};
+
+window.closeModal=function(id){document.getElementById(id).classList.remove('show')};
+
+window.printStruk=function(key){
+  const g=queue.find(q=>q._key===key);
+  if(g) window.printStrukData(g);
+};
+
+window.printStrukData=function(g){
+  const pos=queue.findIndex(q=>q.nomor===g.nomor)+1||1;
+  const avail=seats.filter(s=>s.status==='available').length;
+  const now=new Date();
+  const tgl=now.toLocaleDateString('id-ID',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+  const jam=now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  const est=pos<=1?'Segera':'~'+(pos*10)+' menit';
+  document.getElementById('struk-area').innerHTML=
+    '<div class="struk-page">'
+    +'<div class="ct">'+cfg.cafeName+'</div>'
+    +'<div class="cs">'+cfg.cafeAddr+'</div>'
+    +(cfg.cafePhone?'<div class="cs">'+cfg.cafePhone+'</div>':'')
+    +'<hr>'
+    +'<div style="text-align:center;font-size:11px">NOMOR ANTRIAN</div>'
+    +'<div class="big">'+String(g.nomor).padStart(3,'0')+'</div>'
+    +'<hr>'
+    +'<div class="row"><span>Nama</span><span>'+g.name+'</span></div>'
+    +'<div class="row"><span>Jumlah</span><span>'+g.size+' orang</span></div>'
+    +(g.pref?'<div class="row"><span>Zona</span><span>'+g.pref+'</span></div>':'')
+    +(g.phone?'<div class="row"><span>HP</span><span>'+g.phone+'</span></div>':'')
+    +'<hr>'
+    +'<div class="row"><span>Posisi antrian</span><span>#'+pos+'</span></div>'
+    +'<div class="row"><span>Estimasi tunggu</span><span>'+est+'</span></div>'
+    +'<div class="row"><span>Meja tersedia</span><span>'+avail+' meja</span></div>'
+    +'<hr>'
+    +'<div class="row"><span>Tanggal</span><span>'+tgl+'</span></div>'
+    +'<div class="row"><span>Jam</span><span>'+jam+'</span></div>'
+    +'<hr>'
+    +'<div class="foot">'+cfg.struktFooter+'</div>'
+    +'</div>';
+  window.print();
+};
+
+function showNotif(msg){
+  const n=document.getElementById('notif');
+  n.textContent=msg;n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'),2500);
+}
+function updateClock(){
+  const n=new Date();
+  document.getElementById('clock').textContent=n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+updateClock();
+setInterval(updateClock,1000);
+
+document.getElementById('seat-modal').addEventListener('click',function(e){if(e.target===this)closeModal('seat-modal')});
+document.getElementById('settings-modal').addEventListener('click',function(e){if(e.target===this)closeModal('settings-modal')});
+document.getElementById('inp-name').addEventListener('keydown',e=>{if(e.key==='Enter')addQueue()});
+</script>
+</body>
+</html>
